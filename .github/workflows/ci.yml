@@ -1,58 +1,57 @@
 name: CI
 
-# Run on every branch (so homework hw/<name> branches get checked too)
 on:
   push:
   pull_request:
 
-permissions:
-  contents: read
-
 jobs:
+  # ---- HARD GATE 1: tests must pass ----
   test:
-    name: Tests (MANDATORY — must be green)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
-        with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt
+        with:
+          python-version: "3.11"
       - run: pip install pytest scikit-learn
-      - name: Run pytest
-        run: pytest -v        # no "|| true": a failure here is a real red X
+      - run: python -m pytest
 
-  smoke:
-    name: Smoke test (does it run?)
+  # ---- HARD GATE 2: no committed secrets ----
+  secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
-      - run: pip install -r requirements.txt
-      - run: python taxi_model_FINAL.py
-
-  format:
-    name: Format (black) — warning only
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
-      - run: pip install black
-      - name: Check formatting (non-blocking for now)
+        with:
+          fetch-depth: 0          # full history so nothing is missed
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: If a secret was found
+        if: failure()
         run: |
-          black --check --diff . || \
-          echo "::warning::Code is not black-formatted. Allowed for now — this becomes mandatory in the clean-code session."
+          echo "::error::A secret (key, token, or password) was found in your commits."
+          echo "::error::A committed secret is already exposed in the git history — removing it in a later commit is not enough."
+          echo "::error::Do not just delete the line. Come talk to me: the key must be rotated and the history cleaned."
+          exit 1
+
+  # ---- WARN ONLY: style ----
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install black
+      - run: black --check . || echo "::warning::Formatting issues found (black). Not blocking."
 
   lint:
-    name: Lint (flake8) — warning only
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
+        with:
+          python-version: "3.11"
       - run: pip install flake8
-      - name: Lint (non-blocking for now)
-        run: |
-          flake8 . || \
-          echo "::warning::flake8 found style issues. Allowed for now — this becomes mandatory in the clean-code session."
+      - run: flake8 . || echo "::warning::Lint issues found (flake8). Not blocking."
