@@ -29,21 +29,21 @@ git push -u origin feature/alice-isolation-forest
 
 ```
 pip install -r requirements.txt
-python taxi_model_FINAL.py
+python -m taxiflow
 ```
 
-makes a model. prints the accuracy.
+trains the model and prints the metrics. results are written to `output/`.
+
+to run it in docker instead, see [docs/DOCKER.md](docs/DOCKER.md).
 
 ## files
 
-- taxi_model_FINAL.py - the main one, run this
-- taxi_model_old.py - old, dont use
-- utils.py - helpers
-- test.py - tests
+- taxiflow/ - the pipeline (run with `python -m taxiflow`)
+- metrics.py - precision/recall/f1
+- config.txt - model, threshold, split
 - data.csv - the data
+- make_sample_data.py - regenerates data.csv
 
 ## notes
 
-change MODEL inside taxi_model_FINAL.py to use a different model (rf/logreg/tree)
-
-ask the intern if something breaks
+change `model` in config.txt to use a different model (rf/logreg/tree)
